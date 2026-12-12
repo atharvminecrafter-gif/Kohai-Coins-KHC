@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOHAI Coins (KHC) — Live Market &amp; Player P&amp;L Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070B14',
+            card: '#0F1626',
+            borderDark: '#1E293B',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070B14;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070B14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-[#070B14]/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/20 shrink-0">
+          KHC
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">KOHAI Coins</h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE MARKET &bull; DONUTSMP
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Public Bonding Curve &amp; Player Profit/Loss Tracker</p>
+        </div>
+      </div>
+
+      <!-- Market Rules Pill + Share Button -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="mono text-[11px] sm:text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-900/90 text-slate-300 border border-slate-800">
+          $100K Base &bull; &plusmn;$50/coin &bull; 5% Spread &bull; 250 Max/Trade
+        </span>
+        <button onclick="copyMarketSnapshot()" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold border border-amber-500/30 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span>Copy Rates</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- TOP KPI TICKER CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Live Sell Price -->
+      <div class="rounded-2xl bg-card border border-borderDark p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Sell Price</span>
+          <span id="kpi-pct-badge" class="mono text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">+0.00%</span>
+        </div>
+        <div id="kpi-sell-price" class="mono text-2xl sm:text-3xl font-extrabold text-white mt-2">$100,000</div>
+        <p class="text-xs text-slate-400 mt-1.5">Player buy rate &bull; <span class="text-emerald-400 font-semibold">+$50</span> per coin</p>
+      </div>
+
+      <!-- KPI 2: Live Cashes Price -->
+      <div class="rounded-2xl bg-card border border-borderDark p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Cashes Price</span>
+          <span class="mono text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">-5% Spread</span>
+        </div>
+        <div id="kpi-cashes-price" class="mono text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2">$95,000</div>
+        <p class="text-xs text-slate-400 mt-1.5">Player cashout rate &bull; <span class="text-rose-400 font-semibold">-$50</span> per coin</p>
+      </div>
+
+      <!-- KPI 3: Circulating Supply -->
+      <div class="rounded-2xl bg-card border border-borderDark p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Circulating Supply</span>
+          <span id="kpi-trades-badge" class="mono text-xs font-semibold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full">0 Trades</span>
+        </div>
+        <div class="flex items-baseline gap-2 mt-2">
+          <span id="kpi-supply" class="mono text-2xl sm:text-3xl font-extrabold text-white">0</span>
+          <span class="text-sm font-bold text-amber-400">KHC</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5"><span id="kpi-holders-count" class="text-slate-200 font-semibold">0 Active Holders</span> &bull; 250 Trade Cap</p>
+      </div>
+
+      <!-- KPI 4: Last Price Move -->
+      <div class="rounded-2xl bg-card border border-borderDark p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Last Price Move</span>
+          <span id="kpi-move-badge" class="mono text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">LAUNCH READY</span>
+        </div>
+        <div id="kpi-last-move" class="mono text-2xl sm:text-3xl font-extrabold text-slate-200 mt-2">$0</div>
+        <p id="kpi-move-sub" class="text-xs text-slate-400 mt-1.5">Base curve initialized at $100,000</p>
+      </div>
+    </section>
+
+    <!-- FULL-WIDTH INTERACTIVE BONDING CURVE / PRICE HISTORY CHART -->
+    <section class="rounded-2xl bg-card border border-borderDark p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span>KHC Bonding Curve &amp; Price History</span>
+            <span id="chart-status-pill" class="mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">Launch State ($100K / $95K)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Live step-by-step curve tracking Sell Rate (Emerald) and Cashes Rate (Amber)</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs">
+          <span class="flex items-center gap-1.5 text-slate-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Sell Rate
+          </span>
+          <span class="flex items-center gap-1.5 text-slate-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Cashes Rate (95%)
+          </span>
+        </div>
+      </div>
+      <div class="relative w-full h-72 sm:h-80">
+        <canvas id="khcBondingChart"></canvas>
+      </div>
+    </section>
+
+    <!-- PLAYER COIN & PROFIT / LOSS TRACKER -->
+    <section class="rounded-2xl bg-card border border-borderDark p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            Player Coin &amp; Profit / Loss Tracker
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Search your Minecraft username to check KHC holdings, net pocket cashout value (after -$50/coin curve, 5% spread &amp; 2% /pay tax), and P&amp;L.</p>
+        </div>
+
+        <div class="flex items-center gap-2 w-full md:w-96">
+          <datalist id="players-datalist"></datalist>
+          <input
+            type="text"
+            id="player-search-input"
+            list="players-datalist"
+            oninput="inspectPlayerWallet(this.value)"
+            placeholder="Search Minecraft username..."
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 transition"
+          />
+          <button
+            onclick="inspectPlayerWallet(document.getElementById('player-search-input').value)"
+            class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition shrink-0"
+          >
+            Lookup
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick-Select Player Chips -->
+      <div id="player-chips-bar" class="hidden flex-wrap items-center gap-2 pt-1"></div>
+
+      <!-- Wallet Display Box -->
+      <div id="wallet-container" class="rounded-xl bg-slate-950/80 border border-slate-800 p-5">
+        <!-- Empty / Launch State -->
+        <div id="wallet-empty-view" class="text-center py-6 space-y-1.5">
+          <p class="text-sm font-semibold text-slate-200">Launch Ready — 0 Trades Logged Yet</p>
+          <p class="text-xs text-slate-400 max-w-xl mx-auto">
+            Once players buy KHC from KOHAI in-game, quick-select chips appear here and you can search any Minecraft IGN to track exact net cashout payout and Realized / Unrealized Profit &amp; Loss.
+          </p>
+        </div>
+
+        <!-- Populated Player Wallet View -->
+        <div id="wallet-detail-view" class="hidden space-y-5">
+          <!-- Top Player Header + Net P&L Pill -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div class="flex items-center gap-3">
+              <div id="wallet-avatar" class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center font-extrabold text-amber-300 text-base uppercase">
+                KH
+              </div>
+              <div>
+                <h3 id="wallet-ign" class="text-lg font-extrabold text-white">Player</h3>
+                <p id="wallet-sub-meta" class="text-xs text-slate-400">0.0% of circulating supply &bull; Avg Entry: $0</p>
+              </div>
+            </div>
+            <div id="wallet-pnl-badge" class="mono text-sm font-extrabold px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
+              Total Net P&amp;L: +$0 (+0.0%)
+            </div>
+          </div>
+
+          <!-- 4 Portfolio KPI Boxes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <span class="text-xs text-slate-400">Coins Held</span>
+              <div class="mono text-xl font-extrabold text-amber-400 mt-1"><span id="wallet-coins">0</span> KHC</div>
+              <span id="wallet-avg-entry" class="text-[11px] text-slate-500">Avg Entry: $0/KHC</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <span class="text-xs text-slate-400">Total Invested (incl. 2% tax)</span>
+              <div id="wallet-invested" class="mono text-xl font-bold text-slate-200 mt-1">$0</div>
+              <span id="wallet-cashed-total" class="text-[11px] text-slate-500">Already Cashed Out: $0</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <span class="text-xs text-slate-400">Net Cashout Value in Pocket</span>
+              <div id="wallet-net-cashout" class="mono text-xl font-extrabold text-white mt-1">$0</div>
+              <span class="text-[11px] text-slate-500">After -$50 curve, 5% spread &amp; 2% tax</span>
+            </div>
+
+            <div id="wallet-pnl-box" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <span class="text-xs text-slate-400">Profit / Loss Breakdown</span>
+              <div id="wallet-total-pnl" class="mono text-xl font-extrabold text-emerald-400 mt-1">+$0</div>
+              <div id="wallet-pnl-split" class="mono text-[11px] text-slate-400 mt-0.5">Realized: +$0 | Unrealized: +$0</div>
+            </div>
+          </div>
+
+          <!-- Personal Trade History Table -->
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Player Trade History</h4>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2.5 px-3">Trade #</th>
+                    <th class="py-2.5 px-3">Type</th>
+                    <th class="py-2.5 px-3">Coins</th>
+                    <th class="py-2.5 px-3">Curve Range</th>
+                    <th class="py-2.5 px-3 text-right">Net `/pay` Amount</th>
+                  </tr>
+                </thead>
+                <tbody id="wallet-trades-tbody" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD & LIVE TRADE TAPE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Top Holders & P&L Leaderboard -->
+      <div class="lg:col-span-7 rounded-2xl bg-card border border-borderDark p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Top Holders &amp; P&amp;L Leaderboard</h2>
+            <p class="text-xs text-slate-400">Tap any row to inspect full wallet &amp; P&amp;L breakdown</p>
+          </div>
+          <span class="text-xs font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">Verified Rankings</span>
+        </div>
+
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="text-xs text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-2">Rank</th>
+                <th class="py-2.5 px-2">Player</th>
+                <th class="py-2.5 px-2 text-right">KHC</th>
+                <th class="py-2.5 px-2 text-right">Invested</th>
+                <th class="py-2.5 px-2 text-right">Pocket Value</th>
+                <th class="py-2.5 px-2 text-right">Net P&amp;L</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody" class="divide-y divide-slate-800/60">
+              <tr>
+                <td colspan="6" class="py-10 text-center text-xs text-slate-500">
+                  Launch Ready — No holders yet. First buyer enters at $100,000/KHC!
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Live Trade Tape Feed -->
+      <div class="lg:col-span-5 rounded-2xl bg-card border border-borderDark p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Live Trade Tape</h2>
+            <p class="text-xs text-slate-400">Chronological Sell &amp; Cashes feed</p>
+          </div>
+          <span id="tape-count-badge" class="mono text-xs font-semibold text-slate-300 bg-slate-800 px-2.5 py-1 rounded-lg">0 Trades</span>
+        </div>
+
+        <div class="overflow-x-auto flex-1 max-h-96 overflow-y-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="text-xs text-slate-400 border-b border-slate-800 sticky top-0 bg-card">
+              <tr>
+                <th class="py-2.5 px-2">#</th>
+                <th class="py-2.5 px-2">Type</th>
+                <th class="py-2.5 px-2">Player</th>
+                <th class="py-2.5 px-2 text-right">KHC</th>
+                <th class="py-2.5 px-2 text-right">New Price</th>
+              </tr>
+            </thead>
+            <tbody id="trade-tape-tbody" class="divide-y divide-slate-800/60">
+              <tr>
+                <td colspan="5" class="py-10 text-center text-xs text-slate-500">
+                  Market initialized at $100,000 Sell / $95,000 Cashes. Waiting for Trade #1...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>KOHAI Coins (KHC) &bull; DonutSMP Read-Only Public Market Tracker</div>
+      <div>$100,000 Base &bull; &plusmn;$50/coin Step &bull; 5% Spread &bull; 250 Max/Trade &bull; 2% `/pay` Tax Synced</div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. SINGLE-SOURCE-OF-TRUTH MARKET STATE
+    //    Updated cleanly whenever KOHAI logs a Sell or Cashes trade.
+    // =========================================================================
+    const MARKET_CONFIG = {
+      startSellPrice: 100000,   // $100,000 starting Sell price
+      stepPerCoin: 50,          // +$50 per coin bought, -$50 per coin cashed out
+      cashesSpreadRate: 0.05,   // Cashes rate is always 5% below Sell rate
+      donutPayTaxRate: 0.02,    // DonutSMP 2% /pay transfer tax
+      maxTradeCoins: 250        // 250 KHC max per single trade
+    };
+
+    const MARKET_STATE = {
+      sellPrice: 100000,
+      supply: 0,
+      reserve: 0,
+      trades: [
+        // Example structure once trades are logged:
+        // {
+        //   id: 1,
+        //   type: 'SELL', // 'SELL' (player buys KHC) or 'CASHES' (player cashes out KHC)
+        //   player: 'Steve',
+        //   coins: 250,
+        //   startPrice: 100000,
+        //   endPrice: 112500,
+        //   netPayAmount: 27098214
+        // }
+      ],
+      players: {
+        // Example structure once trades are logged:
+        // 'Steve': {
+        //   coins: 250,
+        //   invested: 27098214,
+        //   cashedOutTotal: 0,
+        //   realizedPnl: 0,
+        //   avgEntry: 108392.86
+        // }
+      },
+      priceHistory: [
+        {
+          label: 'Launch',
+          sellPrice: 100000,
+          cashesPrice: 95000,
+          note: 'Market Initialized ($100,000 Sell / $95,000 Cashes)'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. BONDING CURVE & TAX MATH HELPERS
+    // =========================================================================
+    let bondingChart = null;
+    let activeLookupIgn = '';
+
+    function formatMoney(amount) {
+      return '$' + Math.round(amount).toLocaleString('en-US');
+    }
+
+    function formatSignedMoney(amount) {
+      const rounded = Math.round(amount);
+      return `${rounded >= 0 ? '+' : '-'}$${Math.abs(rounded).toLocaleString('en-US')}`;
+    }
+
+    function formatInt(num) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+
+    // Exact arithmetic series math for a single Cashes chunk of N coins starting at P0
+    function calculateCashesChunk(P0, N) {
+      const baseCurveValue = N * P0 - MARKET_CONFIG.stepPerCoin * (N * (N - 1)) / 2;
+      const newSellPrice = Math.max(MARKET_CONFIG.startSellPrice, P0 - MARKET_CONFIG.stepPerCoin * N);
+      const houseSpreadCut = Math.round(baseCurveValue * MARKET_CONFIG.cashesSpreadRate);
+      const grossPayout = baseCurveValue - houseSpreadCut; // 95% of curve value
+      const netPocketAfterTax = Math.floor(grossPayout * (1 - MARKET_CONFIG.donutPayTaxRate));
+      return {
+        baseCurveValue,
+        newSellPrice,
+        grossPayout,
+        netPocketAfterTax
+      };
+    }
+
+    // Calculates exact net pocket cashout value if a player liquidates all their coins in <=250 KHC chunks
+    function calculateFullPocketCashout(coinsHeld, currentSellPrice) {
+      let remaining = coinsHeld;
+      let cursorPrice = currentSellPrice;
+      let totalPocket = 0;
+
+      while (remaining > 0) {
+        const chunk = Math.min(remaining, MARKET_CONFIG.maxTradeCoins);
+        const res = calculateCashesChunk(cursorPrice, chunk);
+        totalPocket += res.netPocketAfterTax;
+        cursorPrice = res.newSellPrice;
+        remaining -= chunk;
+      }
+      return totalPocket;
+    }
+
+    // Computes Realized, Unrealized, and Total Net P&L ($ and %) for a player
+    function getPlayerStats(ign, playerData) {
+      const coins = playerData.coins || 0;
+      const invested = playerData.invested || 0;
+      const cashedOutTotal = playerData.cashedOutTotal || 0;
+      const avgEntry = playerData.avgEntry || (coins > 0 ? invested / coins : 0);
+
+      const netPocketValue = calculateFullPocketCashout(coins, MARKET_STATE.sellPrice);
+      const remainingCostBasis = coins * avgEntry;
+      const realizedPnl = typeof playerData.realizedPnl === 'number'
+        ? playerData.realizedPnl
+        : (cashedOutTotal - Math.max(0, invested - remainingCostBasis));
+      const unrealizedPnl = coins > 0 ? (netPocketValue - remainingCostBasis) : 0;
+      const totalNetPnl = (cashedOutTotal + netPocketValue) - invested;
+      const pnlPercent = invested > 0 ? (totalNetPnl / invested) * 100 : 0;
+
+      return {
+        ign,
+        coins,
+        invested,
+        cashedOutTotal,
+        avgEntry,
+        netPocketValue,
+        realizedPnl,
+        unrealizedPnl,
+        totalNetPnl,
+        pnlPercent
+      };
+    }
+
+    // =========================================================================
+    // 3. UI RENDERING ENGINE
+    // =========================================================================
+    function renderDashboard() {
+      const sellPrice = MARKET_STATE.sellPrice;
+      const cashesPrice = Math.round(sellPrice * (1 - MARKET_CONFIG.cashesSpreadRate));
+      const pctFromBase = ((sellPrice - MARKET_CONFIG.startSellPrice) / MARKET_CONFIG.startSellPrice) * 100;
+
+      const playerEntries = Object.entries(MARKET_STATE.players);
+      const activeHoldersCount = playerEntries.filter(([, p]) => (p.coins || 0) > 0).length;
+
+      // Update Top KPI Cards
+      document.getElementById('kpi-sell-price').textContent = formatMoney(sellPrice);
+      document.getElementById('kpi-cashes-price').textContent = formatMoney(cashesPrice);
+      document.getElementById('kpi-supply').textContent = formatInt(MARKET_STATE.supply);
+      document.getElementById('kpi-trades-badge').textContent = `${MARKET_STATE.trades.length} Trade${MARKET_STATE.trades.length === 1 ? '' : 's'}`;
+      document.getElementById('kpi-holders-count').textContent = `${activeHoldersCount} Active Holder${activeHoldersCount === 1 ? '' : 's'}`;
+
+      const pctBadge = document.getElementById('kpi-pct-badge');
+      pctBadge.textContent = `${pctFromBase >= 0 ? '+' : ''}${pctFromBase.toFixed(2)}%`;
+
+      // KPI 4: Last Price Move
+      const lastTrade = MARKET_STATE.trades[MARKET_STATE.trades.length - 1];
+      const moveValEl = document.getElementById('kpi-last-move');
+      const moveBadgeEl = document.getElementById('kpi-move-badge');
+      const moveSubEl = document.getElementById('kpi-move-sub');
+
+      if (!lastTrade) {
+        moveValEl.textContent = '$0';
+        moveValEl.className = 'mono text-2xl sm:text-3xl font-extrabold text-slate-200 mt-2';
+        moveBadgeEl.textContent = 'LAUNCH READY';
+        moveBadgeEl.className = 'mono text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300';
+        moveSubEl.textContent = 'Base curve initialized at $100,000';
+      } else {
+        const delta = lastTrade.endPrice - lastTrade.startPrice;
+        const isUp = delta >= 0;
+        moveValEl.textContent = formatSignedMoney(delta);
+        moveValEl.className = `mono text-2xl sm:text-3xl font-extrabold mt-2 ${isUp ? 'text-emerald-400' : 'text-rose-400'}`;
+        moveBadgeEl.textContent = lastTrade.type;
+        moveBadgeEl.className = isUp
+          ? 'mono text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400'
+          : 'mono text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400';
+        moveSubEl.textContent = `${lastTrade.player} (${formatInt(lastTrade.coins)} KHC)`;
+      }
+
+      // Chart Header Pill
+      const chartPill = document.getElementById('chart-status-pill');
+      chartPill.textContent = MARKET_STATE.trades.length === 0
+        ? 'Launch State ($100K / $95K)'
+        : `Live Curve (${formatMoney(sellPrice)} / ${formatMoney(cashesPrice)})`;
+
+      // Populate Search Datalist & Quick-Select Player Chips
+      const datalist = document.getElementById('players-datalist');
+      datalist.innerHTML = playerEntries.map(([ign]) => `<option value="${ign}">`).join('');
+
+      const chipsBar = document.getElementById('player-chips-bar');
+      if (playerEntries.length > 0) {
+        chipsBar.classList.remove('hidden');
+        chipsBar.classList.add('flex');
+        const sortedChips = [...playerEntries].sort((a, b) => (b[1].coins || 0) - (a[1].coins || 0));
+        chipsBar.innerHTML = `<span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">Quick Select:</span>` +
+          sortedChips.map(([ign, data]) => `
+            <button onclick="selectPlayer('${ign.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5">
+              <span>${ign}</span>
+              <span class="mono text-[11px] text-amber-400">${formatInt(data.coins || 0)}</span>
+            </button>
+          `).join('');
+      } else {
+        chipsBar.classList.add('hidden');
+        chipsBar.classList.remove('flex');
+      }
+
+      renderBondingChart();
+      renderLeaderboard(playerEntries);
+      renderTradeTape();
+
+      if (activeLookupIgn) {
+        inspectPlayerWallet(activeLookupIgn);
+      }
+    }
+
+    function renderBondingChart() {
+      const ctx = document.getElementById('khcBondingChart').getContext('2d');
+      const labels = MARKET_STATE.priceHistory.map(pt => pt.label);
+      const sellSeries = MARKET_STATE.priceHistory.map(pt => pt.sellPrice);
+      const cashesSeries = MARKET_STATE.priceHistory.map(pt => pt.cashesPrice);
+
+      if (bondingChart) {
+        bondingChart.data.labels = labels;
+        bondingChart.data.datasets[0].data = sellSeries;
+        bondingChart.data.datasets[1].data = cashesSeries;
+        bondingChart.update();
+        return;
+      }
+
+      bondingChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Sell Price (Buy KHC)',
+              data: sellSeries,
+              borderColor: '#10B981',
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              borderWidth: 3,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#10B981',
+              pointBorderColor: '#070B14',
+              pointBorderWidth: 2,
+              fill: true,
+              tension: 0.15
+            },
+            {
+              label: 'Cashes Price (95% Spread)',
+              data: cashesSeries,
+              borderColor: '#F59E0B',
+              backgroundColor: 'rgba(245, 158, 11, 0.05)',
+              borderWidth: 2.5,
+              borderDash: [6, 5],
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#F59E0B',
+              pointBorderColor: '#070B14',
+              pointBorderWidth: 2,
+              fill: false,
+              tension: 0.15
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              titleColor: '#F8FAFC',
+              bodyColor: '#CBD5E1',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 12,
+              callbacks: {
+                afterTitle: function(items) {
+                  const idx = items[0].dataIndex;
+                  return MARKET_STATE.priceHistory[idx]?.note || '';
+                },
+                label: function(context) {
+                  return `${context.dataset.label}: $${Math.round(context.parsed.y).toLocaleString('en-US')}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(30, 41, 59, 0.55)' },
+              ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono', size: 11 } }
+            },
+            y: {
+              suggestedMin: 90000,
+              suggestedMax: 105000,
+              grid: { color: 'rgba(30, 41, 59, 0.55)' },
+              ticks: {
+                color: '#94A3B8',
+                font: { family: 'JetBrains Mono', size: 11 },
+                callback: (val) => '$' + val.toLocaleString('en-US')
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderLeaderboard(playerEntries) {
+      const tbody = document.getElementById('leaderboard-tbody');
+      if (playerEntries.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-xs text-slate-500">
+              Launch Ready — No holders yet. First buyer enters at $100,000/KHC!
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const ranked = playerEntries
+        .map(([ign, data]) => getPlayerStats(ign, data))
+        .sort((a, b) => b.coins - a.coins || b.totalNetPnl - a.totalNetPnl);
+
+      tbody.innerHTML = ranked.map((p, index) => {
+        const isProfit = p.totalNetPnl >= 0;
+        const rankBadge = index === 0
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">#1</span>`
+          : `<span class="mono text-xs text-slate-400 pl-1.5">#${index + 1}</span>`;
+
+        return `
+          <tr onclick="selectPlayer('${p.ign.replace(/'/g, "\\'")}')" class="hover:bg-slate-800/50 cursor-pointer transition">
+            <td class="py-3 px-2">${rankBadge}</td>
+            <td class="py-3 px-2 font-semibold text-white">${p.ign}</td>
+            <td class="py-3 px-2 text-right mono font-bold text-amber-400">${formatInt(p.coins)}</td>
+            <td class="py-3 px-2 text-right mono text-xs text-slate-300">${formatMoney(p.invested)}</td>
+            <td class="py-3 px-2 text-right mono text-xs font-semibold text-slate-200">${formatMoney(p.netPocketValue)}</td>
+            <td class="py-3 px-2 text-right mono text-xs font-bold ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">
+              ${formatSignedMoney(p.totalNetPnl)} <span class="opacity-80">(${isProfit ? '+' : ''}${p.pnlPercent.toFixed(1)}%)</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderTradeTape() {
+      const tbody = document.getElementById('trade-tape-tbody');
+      const count = MARKET_STATE.trades.length;
+      document.getElementById('tape-count-badge').textContent = `${count} Trade${count === 1 ? '' : 's'}`;
+
+      if (count === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-10 text-center text-xs text-slate-500">
+              Market initialized at $100,000 Sell / $95,000 Cashes. Waiting for Trade #1...
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const newestFirst = [...MARKET_STATE.trades].reverse();
+      tbody.innerHTML = newestFirst.map(t => {
+        const isSell = t.type === 'SELL';
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-2 mono text-xs text-slate-500">#${t.id}</td>
+            <td class="py-2.5 px-2">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${isSell ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                ${t.type}
+              </span>
+            </td>
+            <td class="py-2.5 px-2 font-medium text-slate-200">${t.player}</td>
+            <td class="py-2.5 px-2 text-right mono font-semibold text-white">${formatInt(t.coins)}</td>
+            <td class="py-2.5 px-2 text-right mono text-xs ${isSell ? 'text-emerald-400' : 'text-rose-400'}">${formatMoney(t.endPrice)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 4. PLAYER WALLET LOOKUP & INTERACTION
+    // =========================================================================
+    function selectPlayer(ign) {
+      document.getElementById('player-search-input').value = ign;
+      inspectPlayerWallet(ign);
+      document.getElementById('wallet-container').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function inspectPlayerWallet(rawQuery) {
+      const query = (rawQuery || '').trim();
+      const emptyView = document.getElementById('wallet-empty-view');
+      const detailView = document.getElementById('wallet-detail-view');
+
+      if (!query) {
+        activeLookupIgn = '';
+        emptyView.classList.remove('hidden');
+        detailView.classList.add('hidden');
+        emptyView.innerHTML = MARKET_STATE.trades.length === 0
+          ? `<p class="text-sm font-semibold text-slate-200">Launch Ready — 0 Trades Logged Yet</p>
+             <p class="text-xs text-slate-400 max-w-xl mx-auto">Once players buy KHC from KOHAI in-game, quick-select chips appear here and you can search any Minecraft IGN to track exact net cashout payout and Realized / Unrealized Profit &amp; Loss.</p>`
+          : `<p class="text-sm font-semibold text-slate-200">Search a Minecraft Username Above</p>
+             <p class="text-xs text-slate-400 max-w-xl mx-auto">Type your IGN or tap a quick-select chip to inspect coins held, net pocket cashout value, and Realized / Unrealized P&amp;L.</p>`;
+        return;
+      }
+
+      const matchedIgn = Object.keys(MARKET_STATE.players).find(
+        key => key.toLowerCase() === query.toLowerCase()
+      );
+
+      if (!matchedIgn) {
+        activeLookupIgn = query;
+        emptyView.classList.remove('hidden');
+        detailView.classList.add('hidden');
+        emptyView.innerHTML = `
+          <p class="text-sm font-semibold text-slate-200">No KHC Wallet Found for "<span class="text-amber-400">${query}</span>"</p>
+          <p class="text-xs text-slate-400">This username has not logged any KOHAI Coin trades yet.</p>
+        `;
+        return;
+      }
+
+      activeLookupIgn = matchedIgn;
+      const stats = getPlayerStats(matchedIgn, MARKET_STATE.players[matchedIgn]);
+      emptyView.classList.add('hidden');
+      detailView.classList.remove('hidden');
+
+      document.getElementById('wallet-avatar').textContent = matchedIgn.slice(0, 2).toUpperCase();
+      document.getElementById('wallet-ign').textContent = matchedIgn;
+
+      const sharePct = MARKET_STATE.supply > 0 ? ((stats.coins / MARKET_STATE.supply) * 100).toFixed(1) : '0.0';
+      document.getElementById('wallet-sub-meta').textContent =
+        `${sharePct}% of circulating supply • Avg Entry: ${formatMoney(stats.avgEntry)}/KHC`;
+
+      document.getElementById('wallet-coins').textContent = formatInt(stats.coins);
+      document.getElementById('wallet-avg-entry').textContent = `Avg Entry: ${formatMoney(stats.avgEntry)}/KHC`;
+      document.getElementById('wallet-invested').textContent = formatMoney(stats.invested);
+      document.getElementById('wallet-cashed-total').textContent = `Already Cashed Out: ${formatMoney(stats.cashedOutTotal)}`;
+      document.getElementById('wallet-net-cashout').textContent = formatMoney(stats.netPocketValue);
+
+      const isProfit = stats.totalNetPnl >= 0;
+      const pctText = `${isProfit ? '+' : ''}${stats.pnlPercent.toFixed(1)}%`;
+
+      const pnlBadge = document.getElementById('wallet-pnl-badge');
+      pnlBadge.textContent = `Total Net P&L: ${formatSignedMoney(stats.totalNetPnl)} (${pctText})`;
+      pnlBadge.className = isProfit
+        ? 'mono text-sm font-extrabold px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto'
+        : 'mono text-sm font-extrabold px-4 py-2 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30 self-start sm:self-auto';
+
+      const pnlBox = document.getElementById('wallet-pnl-box');
+      pnlBox.className = isProfit
+        ? 'p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30'
+        : 'p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/30';
+
+      const totalPnlEl = document.getElementById('wallet-total-pnl');
+      totalPnlEl.textContent = `${formatSignedMoney(stats.totalNetPnl)} (${pctText})`;
+      totalPnlEl.className = `mono text-xl font-extrabold mt-1 ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('wallet-pnl-split').textContent =
+        `Realized: ${formatSignedMoney(stats.realizedPnl)} | Unrealized: ${formatSignedMoney(stats.unrealizedPnl)}`;
+
+      // Render Player's Personal Trades from MARKET_STATE.trades
+      const playerTrades = MARKET_STATE.trades
+        .filter(t => t.player.toLowerCase() === matchedIgn.toLowerCase())
+        .reverse();
+
+      const tradesTbody = document.getElementById('wallet-trades-tbody');
+      if (playerTrades.length === 0) {
+        tradesTbody.innerHTML = `<tr><td colspan="5" class="py-4 px-3 text-center text-slate-500">No individual trade rows recorded.</td></tr>`;
+      } else {
+        tradesTbody.innerHTML = playerTrades.map(t => {
+          const isSell = t.type === 'SELL';
+          return `
+            <tr>
+              <td class="py-2 px-3 mono text-slate-400">#${t.id}</td>
+              <td class="py-2 px-3 font-bold ${isSell ? 'text-emerald-400' : 'text-rose-400'}">${isSell ? 'BOUGHT KHC' : 'CASHED OUT'}</td>
+              <td class="py-2 px-3 mono text-white">${formatInt(t.coins)} KHC</td>
+              <td class="py-2 px-3 mono text-slate-300">${formatMoney(t.startPrice)} &rarr; ${formatMoney(t.endPrice)}</td>
+              <td class="py-2 px-3 mono text-right font-semibold ${isSell ? 'text-rose-300' : 'text-emerald-400'}">${isSell ? '-' : '+'}${formatMoney(t.netPayAmount)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function copyMarketSnapshot() {
+      const sell = formatMoney(MARKET_STATE.sellPrice);
+      const cashes = formatMoney(Math.round(MARKET_STATE.sellPrice * (1 - MARKET_CONFIG.cashesSpreadRate)));
+      const text = `KOHAI Coins (KHC) Live Rates — Sell: ${sell} | Cashes: ${cashes} | Supply: ${formatInt(MARKET_STATE.supply)} KHC`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showToast('Copied live KHC rates to clipboard!');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto rounded-xl bg-slate-900 border border-amber-500/40 px-4 py-3 text-xs font-semibold text-amber-200 shadow-xl transition-opacity duration-300';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
